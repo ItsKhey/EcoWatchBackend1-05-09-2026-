@@ -107,6 +107,7 @@ async function upsert(adminId, preferences, queryable = pool) {
  */
 const CATEGORY_BY_TYPE = Object.freeze({
   NEW_REPORT: 'highPriorityReports',
+  AWAITING_APPROVAL: 'awaitingApproval',
   PERSONNEL_ACCEPTED: 'personnelAccepted',
   PERSONNEL_COMPLETED: 'personnelCleaning',
   REPORT_DENIED: 'reportDenied',
@@ -125,19 +126,27 @@ function allowsPush(preferences, type) {
 
 /**
  * Every administrator device that can receive a broadcast, paired with whether
- * its owner still wants it.
+ * its owner still wants the event's category.
  *
  * <p>One statement so the broadcast does not cost a preferences lookup per
- * administrator, and so a missing row fails open through the COALESCE.
+ * administrator, and so a missing row fails open through the COALESCE. The event
+ * type selects the matching toggle; a null type keeps the original high-priority
+ * behavior for callers that only need the new-report audience.
  */
-async function findBroadcastTargets(queryable = pool) {
+async function findBroadcastTargets(type = null, queryable = pool) {
+  const category = type ? CATEGORY_BY_TYPE[type] : 'highPriorityReports';
+  const categoryColumn = category ? COLUMNS[category] : null;
+  const pushGate = categoryColumn
+    ? `p.master_enabled AND p.${categoryColumn}`
+    : 'p.master_enabled';
+
   const result = await queryable.query(
     `
     SELECT
       a.admin_id,
       a.fcm_token,
       COALESCE(
-        p.master_enabled AND p.high_priority_reports,
+        ${pushGate},
         true
       ) AS push_enabled
     FROM admins a

@@ -164,6 +164,8 @@ test('admin allowsPush maps the new-report type and fails open otherwise', () =>
   assert.equal(allowed({}, 'NEW_REPORT'), true);
   assert.equal(allowed({ highPriorityReports: false }, 'NEW_REPORT'), false);
   assert.equal(allowed({ masterEnabled: false }, 'NEW_REPORT'), false);
+  assert.equal(allowed({ awaitingApproval: false }, 'AWAITING_APPROVAL'), false);
+  assert.equal(allowed({ awaitingApproval: true }, 'AWAITING_APPROVAL'), true);
   // Unmapped types are not swallowed by an unrelated toggle.
   assert.equal(allowed({ highPriorityReports: false }, 'SOMETHING_NEW'), true);
   assert.equal(adminNotificationPreferenceRepository.allowsPush(null, 'NEW_REPORT'), true);
@@ -186,4 +188,19 @@ test('a muted administrator is excluded from the broadcast targets', async () =>
 
   assert.equal(byAdmin.get(ADMIN_ID)?.pushEnabled, false, 'muted is excluded');
   assert.equal(byAdmin.get(ADMIN_ALT)?.pushEnabled, true, 'no row fails open');
+
+  // The same repository must gate on the category that matches the event, not
+  // always on the new-report toggle.
+  await pool.query(
+    `UPDATE admin_notification_preferences SET awaiting_approval = false WHERE admin_id = $1`,
+    [ADMIN_ID]
+  );
+
+  const approvalTargets = await adminNotificationPreferenceRepository.findBroadcastTargets(
+    'AWAITING_APPROVAL'
+  );
+  const byApproval = new Map(approvalTargets.map((t) => [t.adminId, t]));
+
+  assert.equal(byApproval.get(ADMIN_ID)?.pushEnabled, false, 'approval muted is excluded');
+  assert.equal(byApproval.get(ADMIN_ALT)?.pushEnabled, true, 'no row fails open');
 });

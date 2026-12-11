@@ -596,6 +596,30 @@ const startTask = async (personnelId, assignmentId, { requestId = null } = {}) =
   return task;
 };
 
+/**
+ * Best-effort administrator notice that the cleaner's finished work is now
+ * waiting on a decision. Runs after the personnel transaction commits, so a
+ * notification failure can never roll back or fail the cleaner's completion.
+ */
+const notifyAdminsAwaitingApprovalSafely = async ({ report, requestId = null }) => {
+  if (!report || !report.report_id) return;
+
+  try {
+    await notificationService.createForAdminReportEvent({
+      reportId: report.report_id,
+      type: notificationService.NOTIFICATION_TYPES.AWAITING_APPROVAL,
+      report,
+      requestId,
+    });
+  } catch (error) {
+    logError(
+      requestId,
+      'AWAITING_APPROVAL',
+      `Unable to notify administrators that report ${report.report_id} is awaiting approval: ${error.message}`
+    );
+  }
+};
+
 const completeTask = async (
   personnelId,
   assignmentId,
@@ -605,7 +629,11 @@ const completeTask = async (
   const normalizedId = normalizeAssignmentId(assignmentId);
   const completionNotes = normalizeNotes(notes);
 
-  return withTransaction(async (client) => {
+  // Captured inside the transaction only when the report actually moved into the
+  // review queue; the administrator notification is sent after the commit.
+  let awaitingApprovalReport = null;
+
+  const task = await withTransaction(async (client) => {
     // Serialise against the admin assignment/approval commands, which take the
     // same advisory lock before touching the report row, so the report status
     // write below cannot interleave with an approval or a revision request.
@@ -689,13 +717,18 @@ const completeTask = async (
         },
         client
       );
+      awaitingApprovalReport = { ...report, status: 'Under Review' };
     }
 
-    // `requestId` is accepted for symmetry with the other transitions and so a
-    // future admin-side notification can correlate the event.
-    void requestId;
     return presentTaskWithCrew(updated, evidence, id, client);
   });
+
+  await notifyAdminsAwaitingApprovalSafely({
+    report: awaitingApprovalReport,
+    requestId,
+  });
+
+  return task;
 };
 
 /**

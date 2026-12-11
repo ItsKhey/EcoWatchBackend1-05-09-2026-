@@ -16,6 +16,9 @@ const NOTIFICATION_TYPES = Object.freeze({
   REPORT_COMPLETED: 'REPORT_COMPLETED',
   // Phase 3A — admin-facing event created when a resident submits a report.
   NEW_REPORT: 'NEW_REPORT',
+  // Admin-facing event raised when a cleaner finishes a task and the report
+  // enters the administrator's approval queue.
+  AWAITING_APPROVAL: 'AWAITING_APPROVAL',
   // Resident-facing event when their report is confirmed a duplicate of an
   // existing one. Kept separate from REPORT_DENIED so the wording never
   // sounds like the resident did something wrong.
@@ -23,7 +26,10 @@ const NOTIFICATION_TYPES = Object.freeze({
 });
 
 /** Event types that are delivered to administrators, not residents. */
-const ADMIN_EVENT_TYPES = Object.freeze([NOTIFICATION_TYPES.NEW_REPORT]);
+const ADMIN_EVENT_TYPES = Object.freeze([
+  NOTIFICATION_TYPES.NEW_REPORT,
+  NOTIFICATION_TYPES.AWAITING_APPROVAL,
+]);
 
 const cleanText = (value, maxLength) =>
   String(value || '')
@@ -80,6 +86,11 @@ const eventContent = (type, report) => {
       return {
         title: 'New Report Submitted',
         message: `A resident submitted a new report. ${reportReference(report)}`,
+      };
+    case NOTIFICATION_TYPES.AWAITING_APPROVAL:
+      return {
+        title: 'Cleaning Awaiting Approval',
+        message: `Cleanup personnel submitted completed work and it is waiting for your approval. ${reportReference(report)}`,
       };
     default:
       throw createHttpError(400, 'Unsupported notification event type.');
@@ -240,8 +251,9 @@ async function createForAdminReportEvent({
 
   const content = eventContent(type, report);
   // Eligibility and the mute decision come from one query, so the broadcast does
-  // not cost a preferences lookup per administrator.
-  const adminRecipients = await adminNotificationPreferenceRepository.findBroadcastTargets();
+  // not cost a preferences lookup per administrator. The type decides which
+  // toggle gates the push, so a muted category only suppresses its own event.
+  const adminRecipients = await adminNotificationPreferenceRepository.findBroadcastTargets(type);
   const results = [];
 
   for (const recipient of adminRecipients) {
@@ -261,7 +273,7 @@ async function createForAdminReportEvent({
     } catch (error) {
       logError(
         requestId,
-        'NEW_REPORT_NOTIFICATION',
+        'ADMIN_NOTIFICATION',
         `Unable to persist ${type} for admin ${recipient.adminId}: ${error.message}`
       );
     }
@@ -278,7 +290,7 @@ async function createForAdminReportEvent({
     push = { skipped: true, reason: 'MUTED_BY_ALL_RECIPIENTS', tokenCount: 0 };
     logInfo(
       requestId,
-      'NEW_REPORT',
+      type,
       `reportId=${report.report_id} recorded for ${results.length} admin(s) with no push: all muted.`
     );
   } else {
@@ -309,7 +321,7 @@ async function createForAdminReportEvent({
 
   logInfo(
     requestId,
-    'NEW_REPORT',
+    type,
     `reportId=${report.report_id} recipients=${results.length} muted=${mutedCount} `
     + `tokenCount=${push.tokenCount ?? adminRecipients.length} `
     + `delivered=${push.successCount ?? 0} reason=${push.reason || 'SENT'}`

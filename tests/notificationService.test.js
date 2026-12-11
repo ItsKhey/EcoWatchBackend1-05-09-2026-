@@ -27,6 +27,7 @@ test('server owns every required report notification message', () => {
       'REPORT_DENIED',
       'REPORT_COMPLETED',
       'NEW_REPORT',
+      'AWAITING_APPROVAL',
       'REPORT_DUPLICATE',
     ]
   );
@@ -46,13 +47,16 @@ test('server owns every required report notification message', () => {
   }
 });
 
-// Phase 3A — NEW_REPORT is the only administrator-facing event; every other
-// type is still delivered to the resident who owns the report.
-test('only NEW_REPORT is addressed to administrators', () => {
-  assert.deepEqual(ADMIN_EVENT_TYPES, ['NEW_REPORT']);
+// Phase 3A — NEW_REPORT and AWAITING_APPROVAL are the administrator-facing
+// events; every other type is still delivered to the resident who owns the report.
+test('only the administrator events are addressed to administrators', () => {
+  assert.deepEqual(ADMIN_EVENT_TYPES, ['NEW_REPORT', 'AWAITING_APPROVAL']);
   assert.equal(isAdminEventType('NEW_REPORT'), true);
+  assert.equal(isAdminEventType('AWAITING_APPROVAL'), true);
 
-  for (const type of Object.values(NOTIFICATION_TYPES).filter((value) => value !== 'NEW_REPORT')) {
+  for (const type of Object.values(NOTIFICATION_TYPES).filter(
+    (value) => value !== 'NEW_REPORT' && value !== 'AWAITING_APPROVAL'
+  )) {
     assert.equal(isAdminEventType(type), false);
   }
 });
@@ -61,6 +65,13 @@ test('NEW_REPORT content is server-authored and names the report', () => {
   const content = eventContent('NEW_REPORT', report);
   assert.equal(content.title, 'New Report Submitted');
   assert.match(content.message, /resident submitted a new report/i);
+  assert.match(content.message, /REP-001/);
+});
+
+test('AWAITING_APPROVAL content tells the admin the work needs a decision', () => {
+  const content = eventContent('AWAITING_APPROVAL', report);
+  assert.equal(content.title, 'Cleaning Awaiting Approval');
+  assert.match(content.message, /waiting for your approval/i);
   assert.match(content.message, /REP-001/);
 });
 
