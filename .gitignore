@@ -55,3 +55,8 @@ coverage/
 dist/
 build/
 out/
+
+# Local USB-tunnel helpers for testing the apps on a physical phone.
+# Machine-specific (Android SDK path), so they stay out of the repo.
+start-adb-reverse.bat
+setup-usb-phone.bat
