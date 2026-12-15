@@ -27,6 +27,10 @@ point remains `server.js` at the project root. See
 
 ## Setup
 
+> **Local PostgreSQL guide (ecowatch1 + admin1 + esp1):** see
+> [`docs/LOCAL_POSTGRES_SETUP.md`](docs/LOCAL_POSTGRES_SETUP.md) for a
+> step-by-step local database + backend setup guide for all three apps.
+
 1. Copy `.env.example` to `.env` (or use an existing `.env`).
 
 2. Fill in the required environment variables:
