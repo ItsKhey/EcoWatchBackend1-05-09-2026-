@@ -46,10 +46,12 @@ point remains `server.js` at the project root. See
    to the CDN, which then needs `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`,
    and `CLOUDINARY_API_SECRET`.
 
-   For resident push delivery, also configure either
-   `FIREBASE_SERVICE_ACCOUNT_JSON` or the split `FIREBASE_PROJECT_ID`,
-   `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` variables. The service
-   account file/key must remain in Render environment settings only.
+   For push delivery, configure either `FIREBASE_SERVICE_ACCOUNT_JSON` or the
+   split `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and
+   `FIREBASE_PRIVATE_KEY` variables. The service account file/key must stay in
+   environment/secret settings only, never in source control. See
+   [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md) for the full backend Firebase, FCM,
+   and Google Maps placement guide.
 
 3. For legacy MongoDB-to-PostgreSQL migration only, configure:
 

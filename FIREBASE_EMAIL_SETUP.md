@@ -108,12 +108,13 @@ verified, degrades into a working hand-off rather than a 404.
 
 ---
 
-## 3. Render environment variables
+## 3. Backend environment variables
 
-Only the existing Firebase credential is needed. **No mail provider variables are
-used by the Resident flow** — `RESEND_API_KEY` and `EMAIL_FROM` are now needed
-solely by the Admin app's legacy OTP flow, and can be removed entirely once that
-app moves to Firebase.
+Only the existing Firebase credential is needed. See [`FIREBASE_SETUP.md`](FIREBASE_SETUP.md)
+for where to put the service account and the supported variable forms. **No mail
+provider variables are used by the Resident flow** — `RESEND_API_KEY` and
+`EMAIL_FROM` are now needed solely by the Admin app's legacy OTP flow, and can be
+removed entirely once that app moves to Firebase.
 
 `GET /api/health` reports `emailVerification: CONFIGURED | NOT_CONFIGURED`.
 
